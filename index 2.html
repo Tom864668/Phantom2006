@@ -1,0 +1,89 @@
+const express = require("express");
+const session = require("express-session");
+const bcrypt = require("bcrypt");
+
+const app = express();
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use(session({
+  secret: "PH19_SECRET",
+  resave: false,
+  saveUninitialized: true
+}));
+
+// Temporary database (we will upgrade later)
+let users = [];
+
+// Register
+app.post("/register", async (req, res) => {
+  const {name, email, password} = req.body;
+
+  const exists = users.find(user => user.email === email);
+
+  if(exists){
+    return res.send("User already exists");
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  users.push({
+    name,
+    email,
+    password: hashedPassword,
+    balance: 0,
+    investments: []
+  });
+
+  res.send("Account created successfully");
+});
+
+
+// Login
+app.post("/login", async (req,res)=>{
+
+  const {email,password}=req.body;
+
+  const user = users.find(u=>u.email===email);
+
+  if(!user){
+    return res.send("User not found");
+  }
+
+  const match = await bcrypt.compare(password,user.password);
+
+  if(match){
+    req.session.user=email;
+    res.send("Login successful");
+  }
+  else{
+    res.send("Wrong password");
+  }
+
+});
+
+
+// Dashboard balance
+app.get("/dashboard",(req,res)=>{
+
+ const user = users.find(
+ u=>u.email===req.session.user
+ );
+
+ if(!user){
+   return res.send("Please login");
+ }
+
+ res.json({
+   name:user.name,
+   balance:user.balance,
+   investments:user.investments
+ });
+
+});
+
+
+app.listen(3000,()=>{
+console.log("PH 19 server running");
+});
